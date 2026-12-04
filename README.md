@@ -26,6 +26,7 @@ Minimal Sudoku combines a simple interface with powerful gameplay features, incl
 - Undo and redo.
 - Auto Notes toggle that never touches your own notes.
 - Smart hints.
+- Pause and resume.
 - Reset puzzle.
 - New Game.
 - Optional timer.
@@ -59,6 +60,8 @@ Minimal Sudoku combines a simple interface with powerful gameplay features, incl
 - Responsive mobile-first design.
 - Light and dark themes.
 - Classic and Liquid Glass appearance options.
+- Remaining-number counts on the number pad (optional).
+- Polished button animations.
 - One-time "What's New" announcement after an update.
 - Smooth interactions and animations.
 - Bottom navigation.
@@ -226,7 +229,7 @@ Planned improvements may include:
 
 ## Version
 
-**Current Version:** 2.2
+**Current Version:** 2.3
 
 **Project:** Minimal Sudoku
 
