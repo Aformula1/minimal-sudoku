@@ -343,7 +343,7 @@
     grid-template-rows:repeat(9,1fr);
     background:var(--surface);
     border:2px solid var(--line-box);
-    border-radius:0;                 /* square outer corners: corner cells highlight flush with the frame */
+    border-radius:var(--radius);     /* v2.1 rounded frame (restored in v2.3) */
     overflow:hidden;
     box-shadow:var(--shadow-card);
     transition:background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
@@ -1036,6 +1036,80 @@
     :root[data-appearance="glass"] .overlay{ -webkit-backdrop-filter:none; backdrop-filter:none; }
   }
 
+  /* =========================================================
+     v2.3 additions
+  ========================================================= */
+  :root{ --dur-press:120ms; --dur-ui:180ms; }
+  button{ touch-action:manipulation; -webkit-tap-highlight-color:transparent; }   /* no tap delay on touch */
+
+  /* Rounded board restored (v2.1 look). The four corner cells carry the frame's inner radius,
+     so their highlight and ring follow the curve instead of poking out of it. */
+  .board{ position:relative; }
+  .cell[data-r="0"][data-c="0"]{ border-top-left-radius:calc(var(--radius) - 2px); }
+  .cell[data-r="0"][data-c="8"]{ border-top-right-radius:calc(var(--radius) - 2px); }
+  .cell[data-r="8"][data-c="0"]{ border-bottom-left-radius:calc(var(--radius) - 2px); }
+  .cell[data-r="8"][data-c="8"]{ border-bottom-right-radius:calc(var(--radius) - 2px); }
+
+  /* Remaining-number counts on the number pad */
+  .num-btn{ position:relative; }
+  .num-btn .rem{
+    position:absolute; top:4px; right:5px;
+    font-family:'Space Mono', monospace;
+    font-size:9px; font-weight:400; line-height:1;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+    pointer-events:none;
+  }
+  .num-btn .n{ display:block; transition:transform var(--dur-ui) var(--ease-slide); }
+  .numpad:not(.no-counts) .num-btn .n{ transform:translateY(2px); }    /* optical centre under the count */
+  .num-btn.match .rem{ color:var(--accent-strong); }
+  .numpad.no-counts .rem{ display:none; }
+  .num-btn .rem.tick{ animation:remTick 160ms ease-out; }
+  @keyframes remTick{ from{ opacity:0; transform:translateY(-2px); } to{ opacity:1; transform:none; } }
+
+  /* Pause */
+  #pauseBtn[hidden]{ display:none; }
+  .icon-btn .icon-play{ display:none; }
+  #pauseBtn.is-paused .icon-pause{ display:none; }
+  #pauseBtn.is-paused .icon-play{ display:block; }
+  .pause-cover{
+    position:absolute; inset:0; z-index:5;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--surface);
+    opacity:0; visibility:hidden;
+    transition:opacity var(--dur-ui) ease, visibility 0s linear var(--dur-ui);
+  }
+  .board.paused .pause-cover{ opacity:1; visibility:visible; transition-delay:0s; }
+  .board.paused .cell{ pointer-events:none; }
+  .board.paused .cell > *{ visibility:hidden; }        /* digits and notes are never shown while paused */
+  .pause-card{
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    padding:0 24px; text-align:center;
+    transform:scale(0.96);
+    transition:transform var(--dur-ui) var(--ease-slide);
+  }
+  .board.paused .pause-card{ transform:none; }
+  .pause-icon{
+    width:44px; height:44px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--accent-soft); color:var(--accent-strong);
+  }
+  .pause-icon svg{ width:20px; height:20px; display:block; }
+  .pause-title{ font-size:18px; font-weight:800; }
+  .pause-sub{ font-size:12.5px; line-height:1.4; color:var(--ink-soft); }
+  .pause-card .btn{ margin-top:6px; min-width:140px; }
+  .board-wrap.is-paused .controls{ opacity:0.5; pointer-events:none; }
+  .controls{ transition:opacity var(--dur-ui) ease; }
+  :root[data-appearance="glass"] .pause-cover{
+    background:var(--glass-strong);
+    -webkit-backdrop-filter:blur(16px) saturate(1.3);
+    backdrop-filter:blur(16px) saturate(1.3);
+  }
+
+  /* Difficulty selection: the chosen label settles in */
+  .diff-btn.active{ animation:segPop 200ms var(--ease-slide); }
+  @keyframes segPop{ from{ transform:scale(0.94); } to{ transform:scale(1); } }
+
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
   }
@@ -1079,6 +1153,10 @@
       <h1 class="title">Minimal Sudoku</h1>
       <div class="top-right">
         <div class="timer" id="timer">00:00</div>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause game" title="Pause game" hidden>
+          <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z"/></svg>
+        </button>
         <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/><line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="6.6" y2="17.4"/><line x1="17.4" y1="6.6" x2="19.1" y2="4.9"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg>
@@ -1199,6 +1277,10 @@
         <div><div class="set-title">Automatic note assistance</div><div class="set-desc">Remove a note from related cells when you place that number</div></div>
         <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Automatic note assistance"><i></i></button>
       </div>
+      <div class="set-row" data-setting="showRemaining">
+        <div><div class="set-title">Show Remaining Numbers</div><div class="set-desc">Display how many times each number can still be placed.</div></div>
+        <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Show Remaining Numbers"><i></i></button>
+      </div>
     </div>
 
     <div class="set-card" id="appCard">
@@ -1207,7 +1289,7 @@
         <button class="btn btn-sm btn-primary" id="installBtn" type="button">Install</button>
       </div>
       <p class="set-note" id="iosTip" hidden>To install on iPhone or iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.</p>
-      <div class="set-row static ver"><span>Minimal Sudoku</span><b id="versionLabel">v2.2</b></div>
+      <div class="set-row static ver"><span>Minimal Sudoku</span><b id="versionLabel">v2.3</b></div>
     </div>
   </section>
 </div>
@@ -1635,7 +1717,7 @@
   /* =========================================================
      Constants, storage helpers
   ========================================================= */
-  const APP_VERSION = "2.2.0";
+  const APP_VERSION = "2.3.0";
   const KEYS = {
     game:     "minimalSudokuStateV1",   // normal game (same key as v1/v2.0, so existing progress is kept)
     daily:    "minimalSudokuDailyV1",
@@ -1706,8 +1788,8 @@
   /* =========================================================
      Settings
   ========================================================= */
-  const DEFAULT_SETTINGS = { v:1, theme:null, appearance:"classic", showTimer:true, highlightMistakes:true, confirmReset:true, vibration:true, noteAssist:true };
-  const SETTING_FLAGS = ["showTimer","highlightMistakes","confirmReset","vibration","noteAssist"];
+  const DEFAULT_SETTINGS = { v:1, theme:null, appearance:"classic", showTimer:true, highlightMistakes:true, confirmReset:true, vibration:true, noteAssist:true, showRemaining:true };
+  const SETTING_FLAGS = ["showTimer","highlightMistakes","confirmReset","vibration","noteAssist","showRemaining"];
   function normalizeSettings(raw){
     const s = Object.assign({}, DEFAULT_SETTINGS);
     if(raw && typeof raw === "object"){
@@ -1980,7 +2062,8 @@
       counted: false,
       recorded: false,
       autoNotes: false,                 // v2.2: Auto Notes is a switch; candidates are computed, never mixed into manual notes
-      autoOff: new Array(81).fill(0)    // v2.2: automatic candidates the player removed by hand (per cell, 9-bit mask)
+      autoOff: new Array(81).fill(0),   // v2.2: automatic candidates the player removed by hand (per cell, 9-bit mask)
+      paused: false                     // v2.3: a paused game stays paused (also across restarts) until Resume
     };
   }
   function createDailyGame(date){
@@ -2031,7 +2114,8 @@
       recorded: !!raw.recorded,
       autoNotes: !!raw.autoNotes,
       autoOff: (Array.isArray(raw.autoOff) && raw.autoOff.length === 81 && raw.autoOff.every(v => Number.isInteger(v) && v >= 0 && v < 512))
-               ? raw.autoOff.slice() : new Array(81).fill(0)
+               ? raw.autoOff.slice() : new Array(81).fill(0),
+      paused: !!raw.paused
     };
     const s = raw.selected;
     if(s && Number.isInteger(s.r) && Number.isInteger(s.c) && s.r >= 0 && s.r < 9 && s.c >= 0 && s.c < 9){
@@ -2064,7 +2148,7 @@
      DOM references
   ========================================================= */
   const $ = id => document.getElementById(id);
-  const boardEl = $("board"), numpadEl = $("numpad");
+  const boardEl = $("board"), numpadEl = $("numpad"), boardWrapEl = $("boardWrap"), pauseBtn = $("pauseBtn");
   const timerEl = $("timer"), mistakesEl = $("mistakes"), mistakeStatEl = $("mistakeStat"), hintsEl = $("hints");
   const undoBtn = $("undoBtn"), redoBtn = $("redoBtn"), eraseBtn = $("eraseBtn");
   const notesBtn = $("notesBtn"), autoBtn = $("autoBtn"), hintBtn = $("hintBtn");
@@ -2110,19 +2194,34 @@
       }
     }
   }
+  const numRemEls = {};
   function buildNumpad(){
     numpadEl.innerHTML = "";
     for(let n=1;n<=9;n++){
       const btn = document.createElement("button");
       btn.className = "num-btn";
       btn.type = "button";
-      btn.textContent = n;
+      btn.innerHTML = `<span class="n">${n}</span><span class="rem" aria-hidden="true"></span>`;
       btn.addEventListener("click", () => inputNumber(n));
       numpadEl.appendChild(btn);
       numBtnEls[n] = btn;
+      numRemEls[n] = btn.querySelector(".rem");
     }
   }
+  // Pause cover: lives inside the board so it takes the board's rounded shape and clipping
+  const pauseCover = document.createElement("div");
+  pauseCover.className = "pause-cover";
+  pauseCover.setAttribute("aria-hidden", "true");
+  pauseCover.innerHTML =
+    '<div class="pause-card">' +
+      '<div class="pause-icon"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg></div>' +
+      '<div class="pause-title">Game Paused</div>' +
+      '<div class="pause-sub">Your puzzle is hidden until you resume.</div>' +
+      '<button class="btn btn-primary" id="resumeBtn" type="button">Resume</button>' +
+    '</div>';
+  const resumeBtn = pauseCover.querySelector("#resumeBtn");
   buildBoard();
+  boardEl.appendChild(pauseCover);
   buildNumpad();
 
   /* =========================================================
@@ -2224,6 +2323,14 @@
     notesBtn.classList.toggle("active", state.notesMode);
     autoBtn.classList.toggle("active", !!state.autoNotes);
     autoBtn.setAttribute("aria-pressed", String(!!state.autoNotes));
+    const paused = state.status === "playing" && !!state.paused;
+    boardEl.classList.toggle("paused", paused);
+    boardWrapEl.classList.toggle("is-paused", paused);
+    pauseCover.setAttribute("aria-hidden", String(!paused));
+    pauseBtn.hidden = !(state.status === "playing" && (ui.tab === "play" || ui.tab === "daily"));
+    pauseBtn.classList.toggle("is-paused", paused);
+    pauseBtn.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+    pauseBtn.title = paused ? "Resume game" : "Pause game";
     mistakesEl.textContent = state.mistakes;
     mistakeStatEl.classList.toggle("mistake-flag", state.mistakes > 0);
     hintsEl.textContent = state.hints;
@@ -2290,13 +2397,25 @@
       }
     }
 
-    // number pad: finished digits are dimmed, the selected cell's digit is outlined
+    // number pad: finished digits are dimmed, the selected cell's digit is outlined,
+    // and each key shows how many of that digit are still to place.
+    // Counts come straight from the board (never a separate counter) and only count digits that match the solution.
+    numpadEl.classList.toggle("no-counts", !settings.showRemaining);
     for(let n=1;n<=9;n++){
       let count = 0;
       for(let r=0;r<9;r++) for(let c=0;c<9;c++){
         if(current[r][c]===n && current[r][c]===solution[r][c]) count++;
       }
       numBtnEls[n].classList.toggle("done", count >= 9);
+      const rem = Math.max(0, 9 - count);
+      const remEl = numRemEls[n];
+      if(remEl.dataset.v !== String(rem)){
+        const first = remEl.dataset.v === undefined;
+        remEl.dataset.v = rem;
+        remEl.textContent = rem;
+        if(!first){ remEl.classList.remove("tick"); void remEl.offsetWidth; remEl.classList.add("tick"); }
+      }
+      numBtnEls[n].setAttribute("aria-label", settings.showRemaining ? (n + ", " + rem + " left") : String(n));
       numBtnEls[n].classList.toggle("match", selVal === n);
     }
 
@@ -2317,6 +2436,7 @@
   function syncChrome(){
     const gameTab = ui.tab === "play" || ui.tab === "daily";
     timerEl.hidden = !settings.showTimer || !gameTab;
+    pauseBtn.hidden = !gameTab || !state || state.status !== "playing";
     modeRow.hidden = !gameTab;
   }
 
@@ -2535,14 +2655,14 @@
     return out;
   }
   function canEdit(){
-    return !!state && (ui.tab === "play" || ui.tab === "daily") && !ui.busy && !ui.confirm && !ui.whatsNew && state.status === "playing";
+    return !!state && (ui.tab === "play" || ui.tab === "daily") && !ui.busy && !ui.confirm && !ui.whatsNew && !state.paused && state.status === "playing";
   }
 
   /* =========================================================
      Interactions
   ========================================================= */
   function selectCell(r,c){
-    if(ui.busy || ui.confirm || ui.whatsNew) return;
+    if(ui.busy || ui.confirm || ui.whatsNew || (state && state.paused)) return;
     const moved = !state.selected || state.selected.r !== r || state.selected.c !== c;
     state.selected = { r, c };
     if(moved) haptic(5);
@@ -2782,17 +2902,30 @@
     state.future = [];
     state.autoNotes = false;
     state.autoOff = new Array(81).fill(0);
+    state.paused = false;
     ui.overlay = false;
     saveState();
     render();
     startTimer();
   }
 
+  // Pause: stops the timer tick, covers the board, locks input. The flag is saved with the game,
+  // so a paused game stays paused when the app is backgrounded, closed or restored.
+  function setPaused(p){
+    if(!state || state.status !== "playing" || !(ui.tab === "play" || ui.tab === "daily")) return;
+    if(ui.busy || ui.confirm || ui.whatsNew || !!state.paused === p) return;
+    state.paused = p;
+    haptic(8);
+    saveState();
+    render();
+    try{ (p ? resumeBtn : pauseBtn).focus({ preventScroll:true }); }catch(e){ /* ignore */ }
+  }
+
   function startTimer(){
     stopTimer();
     if(!state || state.status !== "playing" || !(ui.tab === "play" || ui.tab === "daily")) return;
     timerHandle = setInterval(() => {
-      if(!state || state.status !== "playing" || !(ui.tab === "play" || ui.tab === "daily") || document.hidden || ui.whatsNew) return;
+      if(!state || state.status !== "playing" || !(ui.tab === "play" || ui.tab === "daily") || document.hidden || ui.whatsNew || state.paused) return;
       state.elapsed++;
       timerEl.textContent = formatTime(state.elapsed);
       if(state.elapsed % 5 === 0) saveState();
@@ -2901,6 +3034,13 @@
      acknowledged that version yet see it once, then never again.
   ========================================================= */
   const RELEASE_NOTES = {
+    "2.3.0": [
+      ["Rounded Board", "Restored the original rounded Sudoku board design."],
+      ["Pause and Resume", "Added a new Pause and Resume feature."],
+      ["Smoother Buttons", "Introduced smoother button animations."],
+      ["Remaining Numbers", "Added remaining number counts to the number pad."],
+      ["New Setting", "Added a setting to show or hide remaining number counts."]
+    ],
     "2.2.0": [
       ["Liquid Glass", "A new interface appearance option in Settings."],
       ["Improved Auto Notes", "Toggle automatic candidates on and off without losing manual notes."],
@@ -2952,7 +3092,7 @@
   autoBtn.addEventListener("click", autoNotes);
   hintBtn.addEventListener("click", useHint);
   notesBtn.addEventListener("click", () => {
-    if(ui.busy || ui.confirm) return;
+    if(ui.busy || ui.confirm || state.paused) return;
     state.notesMode = !state.notesMode;
     haptic(6);
     saveState();
@@ -3009,6 +3149,8 @@
     if(b) setAppearance(b.dataset.appearanceId);
   });
   wnOk.addEventListener("click", closeWhatsNew);
+  pauseBtn.addEventListener("click", () => setPaused(!(state && state.paused)));
+  resumeBtn.addEventListener("click", () => setPaused(false));
   themeGrid.addEventListener("click", (e) => {
     const b = e.target.closest(".theme-opt");
     if(b) setTheme(b.dataset.themeId);
@@ -3035,7 +3177,7 @@
       if(e.key === "Escape") closeConfirm(false);
       return;
     }
-    if(!(ui.tab === "play" || ui.tab === "daily") || ui.busy || !state) return;
+    if(!(ui.tab === "play" || ui.tab === "daily") || ui.busy || !state || state.paused) return;
     const mod = e.ctrlKey || e.metaKey;
     if(mod && e.key.toLowerCase() === "z"){ e.shiftKey ? redo() : undo(); e.preventDefault(); return; }
     if(mod && e.key.toLowerCase() === "y"){ redo(); e.preventDefault(); return; }
