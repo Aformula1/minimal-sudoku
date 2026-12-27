@@ -18,6 +18,9 @@
 /* Apply the saved theme before first paint (no flash). Understands the v2.0
    "light"/"dark" key so existing users keep their appearance. */
 (function(){
+  var de = document.documentElement;
+  de.classList.add("booting");
+  setTimeout(function(){ de.classList.remove("booting"); }, 1500);   // failsafe
   var THEMES = ["classic","midnight","warm","oled"];
   var COLORS = { classic:"#F3F4EF", midnight:"#0F131A", warm:"#F5EEDF", oled:"#000000" };
   var theme = null;
@@ -164,6 +167,14 @@
   *{box-sizing:border-box;}
   [hidden]{display:none !important;}
   html,body{min-height:100%;}
+  /* Start-up: nothing animates and nothing is shown until the layout has settled, so the app
+     appears already at its final size instead of sliding / resizing into place. */
+  html.booting *, html.booting *::before, html.booting *::after{ transition:none !important; animation:none !important; }
+  html.booting body > *{ visibility:hidden; }
+  /* No visible scrollbars (the page still scrolls by touch, wheel and keyboard) */
+  html{ scrollbar-width:none; -ms-overflow-style:none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar, .wn-list::-webkit-scrollbar{ display:none; width:0; height:0; }
+  .wn-list{ scrollbar-width:none; }
   html{
     -webkit-tap-highlight-color:transparent;
     -webkit-text-size-adjust:100%;
@@ -370,7 +381,8 @@
     border-right:1px solid var(--line-hair);
     border-bottom:1px solid var(--line-hair);
     cursor:pointer;
-    transition:background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    transition:background-color 90ms ease, opacity 150ms ease;
+    contain:layout paint;            /* repaints stay inside the cell */
   }
   .cell.br-thick{ border-right:2px solid var(--line-box); }
   .cell.bb-thick{ border-bottom:2px solid var(--line-box); }
@@ -382,14 +394,21 @@
   .cell.selected{
     --ring:var(--accent);
     background:var(--accent-soft);
-    box-shadow: inset 0 0 0 2px var(--ring);
     z-index:1;
-    animation:selIn 170ms var(--ease-slide);
+  }
+  /* The ring is its own layer, so selecting a cell animates opacity/transform only (GPU, no repaint) */
+  .cell.selected::after{
+    content:"";
+    position:absolute; inset:0;
+    border-radius:inherit;
+    box-shadow: inset 0 0 0 2px var(--ring);
+    pointer-events:none;
+    animation:selIn 150ms var(--ease-slide);
   }
   .cell.selected.error{ --ring:var(--error); background:var(--error-soft); }
   @keyframes selIn{
-    from{ box-shadow: inset 0 0 0 4px var(--ring); }
-    to{ box-shadow: inset 0 0 0 2px var(--ring); }
+    from{ opacity:0.35; transform:scale(1.1); }
+    to{ opacity:1; transform:none; }
   }
   .cell.hint-flash{ animation:hintRing 900ms ease-out; }
   @keyframes hintRing{
@@ -1109,6 +1128,118 @@
   /* Difficulty selection: the chosen label settles in */
   .diff-btn.active{ animation:segPop 200ms var(--ease-slide); }
   @keyframes segPop{ from{ transform:scale(0.94); } to{ transform:scale(1); } }
+
+
+  /* =========================================================
+     Layered Liquid Glass (Glass appearance only; Classic is untouched).
+     Each panel is built from stacked layers, all plain CSS so it stays cheap:
+       1. the frosted blur of what is behind it        (backdrop-filter, set above)
+       2. a translucent tint                            (background-color)
+       3. a soft light sheen falling from the top       (background-image)
+       4. a bright specular rim on the top edge, a darker rim underneath, and a faint
+          inner glow, which give the glass thickness      (inset shadows)
+       5. a soft drop shadow lifting it off the page     (outer shadow)
+     The number keys / tool buttons / difficulty pill are a second, lighter glass layer that
+     sits on top of the first. No extra blur is added, so it costs no more than before.
+  ========================================================= */
+  :root[data-appearance="glass"]{
+    --g-sheen:rgba(255,255,255,0.46);
+    --g-sheen2:rgba(255,255,255,0.10);
+    --g-spec:rgba(255,255,255,0.95);
+    --g-under:rgba(32,36,31,0.07);
+    --g-glow:rgba(255,255,255,0.28);
+    --amb-c:rgba(190,150,210,0.12);
+  }
+  :root[data-appearance="glass"][data-theme="midnight"]{
+    --g-sheen:rgba(190,215,255,0.13); --g-sheen2:rgba(255,255,255,0.03); --g-spec:rgba(255,255,255,0.30);
+    --g-under:rgba(0,0,0,0.38); --g-glow:rgba(150,190,255,0.07); --amb-c:rgba(90,140,230,0.12);
+  }
+  :root[data-appearance="glass"][data-theme="warm"]{
+    --g-sheen:rgba(255,255,255,0.50); --g-sheen2:rgba(255,248,230,0.14); --g-spec:rgba(255,255,255,0.95);
+    --g-under:rgba(70,50,20,0.08); --g-glow:rgba(255,245,225,0.32); --amb-c:rgba(210,120,100,0.10);
+  }
+  :root[data-appearance="glass"][data-theme="oled"]{
+    --g-sheen:rgba(255,255,255,0.10); --g-sheen2:rgba(255,255,255,0.02); --g-spec:rgba(255,255,255,0.26);
+    --g-under:rgba(0,0,0,0.55); --g-glow:rgba(255,255,255,0.04); --amb-c:rgba(120,90,200,0.09);
+  }
+
+  /* a little more colour behind the glass, so there is something for it to catch */
+  :root[data-appearance="glass"] body::before{
+    background:
+      radial-gradient(60% 38% at 8% 2%, var(--amb-a), transparent 72%),
+      radial-gradient(55% 34% at 98% 38%, var(--amb-c), transparent 72%),
+      radial-gradient(65% 40% at 90% 100%, var(--amb-b), transparent 72%);
+  }
+
+  /* layer 1 panels */
+  :root[data-appearance="glass"] .controls,
+  :root[data-appearance="glass"] .tabbar,
+  :root[data-appearance="glass"] .set-card,
+  :root[data-appearance="glass"] .tile,
+  :root[data-appearance="glass"] .card,
+  :root[data-appearance="glass"] .award,
+  :root[data-appearance="glass"] .dialog,
+  :root[data-appearance="glass"] .toast{
+    background-image:
+      linear-gradient(180deg, var(--g-sheen) 0%, var(--g-sheen2) 34%, transparent 62%),
+      linear-gradient(135deg, var(--g-sheen2) 0%, transparent 45%);
+  }
+  :root[data-appearance="glass"] .controls,
+  :root[data-appearance="glass"] .set-card,
+  :root[data-appearance="glass"] .tile,
+  :root[data-appearance="glass"] .card,
+  :root[data-appearance="glass"] .award{
+    box-shadow:
+      inset 0 1px 0 var(--g-spec),
+      inset 0 0 0 1px var(--glass-line),
+      inset 0 -1px 0 var(--g-under),
+      inset 0 0 20px var(--g-glow),
+      var(--glass-shadow);
+  }
+  :root[data-appearance="glass"] .tabbar{
+    box-shadow:
+      inset 0 1px 0 var(--g-spec),
+      inset 0 0 0 1px var(--glass-line),
+      inset 0 -1px 0 var(--g-under),
+      inset 0 0 20px var(--g-glow),
+      var(--glass-shadow);
+  }
+  :root[data-appearance="glass"] .dialog,
+  :root[data-appearance="glass"] .toast{
+    box-shadow:
+      inset 0 1px 0 var(--g-spec),
+      inset 0 0 0 1px var(--glass-line),
+      inset 0 -1px 0 var(--g-under),
+      inset 0 0 24px var(--g-glow),
+      var(--shadow-pop);
+  }
+  :root[data-appearance="glass"] .tile.hl,
+  :root[data-appearance="glass"] .award.on{
+    box-shadow: inset 0 1px 0 var(--g-spec), inset 0 0 0 1px var(--accent), var(--glass-shadow);
+  }
+
+  /* layer 2: keys and pills floating on the panel (resting state only, so pressed / matched /
+     active / finished states keep their existing look) */
+  :root[data-appearance="glass"] .controls .num-btn:not(:active):not(.match):not(.done),
+  :root[data-appearance="glass"] .controls .tool-btn:not(:active):not(.active){
+    background-image:linear-gradient(180deg, var(--g-sheen) 0%, transparent 70%);
+    box-shadow:
+      inset 0 1px 0 var(--g-spec),
+      inset 0 0 0 1px var(--glass-edge),
+      inset 0 -1px 0 var(--g-under),
+      0 1px 2px var(--g-under);
+  }
+  :root[data-appearance="glass"] .difficulty-selector,
+  :root[data-appearance="glass"] .seg{
+    background-color:var(--glass-soft);
+    background-image:linear-gradient(180deg, var(--g-sheen) 0%, transparent 80%);
+    box-shadow: inset 0 1px 0 var(--g-spec), inset 0 0 0 1px var(--glass-edge), inset 0 -1px 0 var(--g-under);
+  }
+  :root[data-appearance="glass"] .difficulty-selector::before,
+  :root[data-appearance="glass"] .seg::before{
+    background-image:linear-gradient(180deg, rgba(255,255,255,0.22), transparent 70%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 1px 3px rgba(0,0,0,0.18);
+  }
 
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
@@ -3256,6 +3387,25 @@
     renderSettings();
     startTimer();
     setTimeout(maybeShowWhatsNew, 400);                     // once per new version; never mid-input
+
+    // Reveal the app only when its size has settled (fonts loaded, no more viewport resizes).
+    let revealTimer = null, revealed = false;
+    const reveal = () => {
+      if(revealed) return;
+      revealed = true;
+      clearTimeout(revealTimer);
+      window.removeEventListener("resize", settle);
+      root.classList.remove("booting");
+    };
+    const t0 = performance.now();
+    function settle(){
+      clearTimeout(revealTimer);
+      revealTimer = setTimeout(reveal, performance.now() - t0 > 400 ? 0 : 80);
+    }
+    window.addEventListener("resize", settle);
+    const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    fontsReady.then(() => requestAnimationFrame(() => requestAnimationFrame(settle)), settle);
+    setTimeout(reveal, 600);                                // never keep the app hidden longer than this
   })();
 
 })();
