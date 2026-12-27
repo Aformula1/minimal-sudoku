@@ -1241,6 +1241,14 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 1px 3px rgba(0,0,0,0.18);
   }
 
+  /* v2.4: the title types itself in when the app opens */
+  .title{ min-height:1.25em; }
+  .title.typing::after{
+    content:""; display:inline-block; width:2px; height:0.85em; margin-left:2px; vertical-align:-0.08em;
+    background:var(--accent); border-radius:1px; animation:caretBlink 640ms steps(1) infinite;
+  }
+  @keyframes caretBlink{ 50%{ opacity:0; } }
+
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
   }
@@ -1420,7 +1428,7 @@
         <button class="btn btn-sm btn-primary" id="installBtn" type="button">Install</button>
       </div>
       <p class="set-note" id="iosTip" hidden>To install on iPhone or iPad: tap the Share button in Safari, then choose <b>Add to Home Screen</b>.</p>
-      <div class="set-row static ver"><span>Minimal Sudoku</span><b id="versionLabel">v2.3</b></div>
+      <div class="set-row static ver"><span>Minimal Sudoku</span><b id="versionLabel">v2.4</b></div>
     </div>
   </section>
 </div>
@@ -1848,7 +1856,7 @@
   /* =========================================================
      Constants, storage helpers
   ========================================================= */
-  const APP_VERSION = "2.3.0";
+  const APP_VERSION = "2.4.0";
   const KEYS = {
     game:     "minimalSudokuStateV1",   // normal game (same key as v1/v2.0, so existing progress is kept)
     daily:    "minimalSudokuDailyV1",
@@ -3165,6 +3173,13 @@
      acknowledged that version yet see it once, then never again.
   ========================================================= */
   const RELEASE_NOTES = {
+    "2.4.0": [
+      ["Layered Liquid Glass", "A richer glass look with stacked layers, soft highlights and depth."],
+      ["Animated Start-up", "The title now types itself in when the app opens."],
+      ["Steadier Launch", "The app opens at its final size, with no resizing."],
+      ["Smoother Performance", "Lighter animations make taps feel quicker."],
+      ["Cleaner Scrolling", "Removed the scroll bar on the right edge."]
+    ],
     "2.3.0": [
       ["Rounded Board", "Restored the original rounded Sudoku board design."],
       ["Pause and Resume", "Added a new Pause and Resume feature."],
@@ -3200,6 +3215,7 @@
     if(seen && compareVersions(APP_VERSION, seen) <= 0) return;   // already acknowledged this (or a newer) version
     const items = RELEASE_NOTES[APP_VERSION];
     if(!items){ acknowledgeVersion(); return; }                    // a version without an announcement
+    if(ui.intro){ setTimeout(maybeShowWhatsNew, 150); return; }
     if(ui.busy || ui.confirm){ setTimeout(maybeShowWhatsNew, 800); return; }
     wnTitle.textContent = "What\u2019s New \u2014 Version " + APP_VERSION.split(".").slice(0, 2).join(".");
     wnList.innerHTML = items.map(it => `<li><b>${it[0]}</b><span>${it[1]}</span></li>`).join("");
@@ -3386,7 +3402,27 @@
     renderNav("play");
     renderSettings();
     startTimer();
+    const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    ui.intro = !reduceMotion;                               // the What's New dialog waits for the title animation
     setTimeout(maybeShowWhatsNew, 400);                     // once per new version; never mid-input
+
+    // Start-up animation: the title types itself in (skipped when reduced motion is requested).
+    function playIntro(){
+      const h = document.querySelector(".title");
+      if(!h || reduceMotion){ ui.intro = false; return; }
+      const full = h.textContent;
+      h.setAttribute("aria-label", full);
+      let i = 0;
+      h.textContent = "";
+      h.classList.add("typing");
+      const step = () => {
+        i++;
+        h.textContent = full.slice(0, i);
+        if(i < full.length){ setTimeout(step, 48 + Math.random() * 28); }
+        else{ setTimeout(() => { h.classList.remove("typing"); ui.intro = false; }, 600); }
+      };
+      setTimeout(step, 160);
+    }
 
     // Reveal the app only when its size has settled (fonts loaded, no more viewport resizes).
     let revealTimer = null, revealed = false;
@@ -3396,6 +3432,7 @@
       clearTimeout(revealTimer);
       window.removeEventListener("resize", settle);
       root.classList.remove("booting");
+      playIntro();
     };
     const t0 = performance.now();
     function settle(){
