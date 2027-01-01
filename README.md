@@ -229,7 +229,7 @@ Planned improvements may include:
 
 ## Version
 
-**Current Version:** 2.4
+**Current Version:** 2.5
 
 **Project:** Minimal Sudoku
 
